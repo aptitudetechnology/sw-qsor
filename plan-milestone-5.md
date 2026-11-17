@@ -198,6 +198,70 @@ copied into sw-qsor, as milestone 4's D1 did. Its licence is sw-enose's to state
 - `reports/07_m5_per_fold.csv`, `reports/07_pom_embedding.csv.gz`, and a results section
   appended here whatever the outcome.
 
+## Amendment, 18 Nov 2026, before the run (no comparison result read)
+
+A smoke run (1-epoch models, separate cache, output outside `reports/`) stopped at C1 and
+then failed C3. Both were faults in the checks as specified, not in the code, and the
+diagnosis of each needed no comparison result.
+
+### C1 was anchored to a number that cannot apply here
+
+C1 required the chemistry-free floor on the 59 receptors to fall in 0.70–0.88, anchored to
+sw-enose's 0.791. **Measured: the floor on the 59 is 0.622 on sw-enose's own split and 0.633
+on rule-3 folds.** The port is not at fault: run under sw-enose's own conditions (all 1,020
+receptors, its random molecule split) the ported receptor term gives **0.7905** against the
+audited **0.791**.
+
+The cause is the receptor subset. **719 of 1,020 receptors have no agonist at all**, so every
+one of their pairs is negative and the receptor-rate term separates them for free. Most of
+sw-enose's headline floor is those 719. Restricted to receptors that have something to learn,
+the floor is much lower, and the response-rate spread falls accordingly (sd 0.071 over all
+receptors against 0.121 within the 59, but with no zero-rate receptors to anchor it).
+
+**C1 is replaced by a test of the port rather than a guess at a number:** the ported receptor
+term must reproduce sw-enose's floor under sw-enose's own conditions to within 0.01. The floor
+on the 59 under rule-3 folds is then *reported*, and gates nothing.
+
+**This is a finding for sw-enose in its own right.** Its receptor bar was set against a floor
+of 0.712/0.791 computed over all receptors. On the subset where any model could learn, the
+floor is about 0.62, so there was more room for chemistry than the headline suggested. Its
+models still failed on their own terms; the reframing does not change that.
+
+### C3 was unsatisfiable, for a substantive reason
+
+C3 required all 180 embeddings to be distinct. **Measured: 176 are.** Four pairs collapse,
+and they are exactly the stereoisomer pairs in the set:
+
+| Collapsed pair | |
+|---|---|
+| geraniol / nerol | E/Z |
+| (+)-menthol / (−)-menthol | enantiomers |
+| **(R)-carvone / (+)-carvone** | **enantiomers** |
+| (8E)- / (8Z)-cyclohexadec-8-en-1-one | E/Z |
+
+Their featurised graphs are byte-identical in both atom and bond features, because OpenPOM's
+featuriser encodes neither chirality nor double-bond geometry. **The published representation
+cannot distinguish stereoisomers.** The carvones are the textbook case of stereoisomers that
+smell different. This is consistent with GS+LF being distributed as non-stereo SMILES: there
+was no stereochemistry in the training labels to learn from.
+
+**C3 becomes:** embeddings must be distinct except where the featurised graphs are identical,
+and the collapsed groups are reported.
+
+### Disclosed, and deliberately not changed
+
+The bar's clause "E-held beats R0 by at least 0.05" was written with a floor of about 0.79 in
+mind. Against a floor of about 0.63 it is **easier to satisfy than intended**. Raising it now
+would be moving a bar after seeing data, which is worse than leaving it mis-set, so it stands
+exactly as committed and this note records the weakness.
+
+### Correction to a stated number
+
+The plan says the 180 molecules fall in 115 rule-3 groups. That was measured by grouping the
+180 alone. Grouping over the **union** with GS+LF, which is what the plan requires and what
+the run does, single linkage chains some of them together through GS+LF molecules, giving
+**107 groups**. Fold sizes are unchanged at 36 molecules each.
+
 ## Decided at review (18 Nov 2026): all five as recommended
 
 1. **The bar stays 0.03, with the "also beat the floor by 0.05" clause.** sw-enose's own 0.05
