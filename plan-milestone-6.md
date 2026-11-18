@@ -45,6 +45,9 @@ would list this molecule*. That has to be measured before it can be dismissed.
   structure, and does per-label AUC differ between both-source and single-source molecules?
 - **Q3 (secondary), where the ceiling bites.** Is the gap in Q1 uniform across labels, or
   concentrated in the ones milestone 3 called quality words?
+- **Q4 (primary), is the ceiling subjectivity or incompleteness?** When the two sources
+  disagree, is it because they perceive differently, or because one simply did not mention a
+  descriptor the other did? These have opposite consequences and the data can separate them.
 
 ## Data
 
@@ -107,6 +110,64 @@ The Q1 same-minus-cross gap per label, against the label's total positives and a
 milestone 4's label categories (chemical / quality / source, fixed in `plan-milestone-4.md`).
 Reported with the same joint bootstrap. No threshold; this is descriptive.
 
+## Q4: subjectivity or incompleteness?
+
+**Why this is the most consequential question in the milestone.** A low ceiling means one of
+two very different things:
+
+- **Subjectivity.** Two experts smell the same molecule and describe it differently, partly
+  because receptor polymorphisms make people perceive differently. Irreducible. If this
+  dominates, the field is near its limit and better models are pointless.
+- **Incompleteness.** Neither database tries to list every applicable descriptor; each records
+  a few salient ones. Then a zero means *"not mentioned"*, not *"tested and absent"*, and
+  every model in this project and in the published work has been trained with unmentioned
+  labels as hard negatives. If this dominates, the ceiling is an artefact of how the target
+  was built, and a different training objective could move it.
+
+**The shape of the data already favours incompleteness**, which is why the test is worth
+pre-registering rather than assuming the answer. Measured here, on the 2,325 molecules both
+sources describe: GoodScents asserts 11,373 positive cells and Leffingwell 9,285, sharing only
+5,149. The failure is overwhelmingly one source asserting what the other omits, not the two
+contradicting each other. And the union roughly doubles the label count (6.67 against about
+3.3 for single-source molecules) rather than confirming it.
+
+**The test.** It needs no extra training: it reuses Q1's models.
+
+Define, for each label, the **extra positives**: cells where source B says 1 and source A says
+0, on molecules in both sources. Take the model trained on **A's labels** (Q1), and on
+held-out molecules compare how it scores:
+
+| Group | What a GoodScents-trained model should do |
+|---|---|
+| **A-positives** (A says 1) | score high — it was trained on these |
+| **extra positives** (B says 1, A says 0) | **the question** |
+| **shared negatives** (both say 0) | score low |
+
+Statistic: the AUC separating **extra positives from shared negatives**, pooled over labels
+with at least 10 extra positives, with 2,000 joint group bootstraps (seed 0). Run in both
+directions. The chemistry-free floor (`F-MW`) is computed for the same contrast, because
+extra positives might differ from shared negatives in molecular weight alone.
+
+**Reading, fixed in advance:**
+
+- **Incompleteness dominates:** the extra-positive AUC is **≥ 0.65** and its interval lies
+  above the floor's. The model ranks the other source's extra positives well above negatives
+  it was trained to call negative, which means it had already learned those molecules carry
+  that quality and source A simply did not record it.
+- **Subjectivity dominates:** the extra-positive AUC is **≤ 0.55**, or its interval includes
+  the floor's. Source A's silence is informative, so the two sources genuinely differ.
+- **Between:** reported as a mixture, with the number.
+
+**Caveat, stated now.** A high extra-positive AUC is also consistent with the two sources
+sharing a convention that a model can learn, rather than with either being right about the
+molecule. The test distinguishes *predictable omission* from *genuine disagreement*; it cannot
+confirm that the omitted label is perceptually correct. Nothing short of new panel data could.
+
+**What follows if incompleteness dominates:** the recommended next step becomes a training
+objective that treats unmentioned labels as unknown rather than negative, which is
+positive-unlabelled learning. That would be its own pre-registered milestone, not an
+extension of this one.
+
 ## Checks, before anything is read
 
 1. **C1, reproduction.** Trained on the merged labels instead, the same code must reproduce
@@ -120,8 +181,9 @@ Reported with the same joint bootstrap. No threshold; this is descriptive.
 
 ## The bar
 
-Q1 is descriptive and has no pass/fail: it produces a number the project did not have. What
-**is** fixed in advance is how it will be read:
+Q1 and Q4 are descriptive and have no pass/fail: they produce numbers the project does not
+have. What **is** fixed in advance is how they will be read. Q4's two thresholds are in its
+own section above; Q1's are here:
 
 - **A ceiling well below current scores:** cross-source macro AUC more than **0.05** below
   same-source, with the bootstrap interval on the paired gap excluding 0. Then milestone 4's
@@ -136,7 +198,11 @@ means a both-source minus single-source macro AUC gap above 0.03.
 
 ## Expectation, stated before the run
 
-**A substantial gap, 0.05 or more.** Phase A measured only κ 0.42–0.56 between sources, and
+For **Q4: incompleteness dominates**, with an extra-positive AUC around 0.70. The asymmetry
+in the counts points that way, and if it is right then the ceiling Q1 measures is softer than
+it looks. I record it as an expectation precisely because the measurement could embarrass it.
+
+For **Q1: a substantial gap, 0.05 or more.** Phase A measured only κ 0.42–0.56 between sources, and
 the measurements above show one source recovering about half the other's positives. I expect
 membership to be learnable (databases differ in coverage by chemical class) and the
 both-source molecules to score higher. If instead the gap is small, that would be strong
@@ -162,8 +228,8 @@ conclusion would apply to the published work as much as to this project.
 
 - `demo_milestone6.py`, POM models cached per source and fold (10 trainings, about 90 minutes
   at milestone 4's measured rate).
-- `reports/08_m6_ceiling.csv` (per label: same-source, cross-source, gap, positives, category)
-  and a results section appended here whatever the outcome.
+- `reports/08_m6_ceiling.csv` (per label: same-source, cross-source, gap, extra positives,
+  extra-positive AUC, category) and a results section appended here whatever the outcome.
 
 ## Open for review before this is committed
 
@@ -175,3 +241,5 @@ conclusion would apply to the published work as much as to this project.
    doubles the training cost to about 90 minutes.
 4. **Using milestone 4's cached scores for Q2** rather than retraining, which is free and
    exact but ties Q2 to that run's seeds.
+5. **Q4's thresholds** (0.65 for incompleteness, 0.55 for subjectivity) and its contrast,
+   extra positives against shared negatives rather than against all of source A's negatives.
