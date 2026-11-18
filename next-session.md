@@ -107,6 +107,56 @@ Results are in `plan-milestone-4.md`. All checks passed (C1 0.876, C2 0.505, C3 
 - **Milestone 3 revised:** against Lookup-W, the forest is worse than lookup far out.
 - **Both pre-run expectations were wrong.**
 
+## Milestone 5: done (18 Nov 2026) — FAILURE, as predicted
+
+Results in `plan-milestone-5.md`. All checks passed (the ported receptor term reproduces
+sw-enose's floor at 0.7905 vs 0.791).
+
+- **E-held over descriptors: -0.0278, 1/5 folds.** The clean embedding is below the floor.
+- Everything lands in 0.618-0.681 against a floor of 0.633; descriptors beat it by +0.013.
+- **On the 14 best-measured receptors, D 0.558 and E-held 0.494** — at or below chance.
+- The in-sample embedding flatters itself by +0.063, so E-held as primary changed the answer.
+- E-20 beats E-held by +0.059: width, not leakage, is most of E-held's problem. Not
+  pre-specified against D, so it decides nothing.
+- Delivered to sw-enose anyway: `reports/07_pom_embedding.csv.gz`.
+
+**Standing conclusion:** six routes to receptor prediction have failed. The feature side is
+closed; the constraint is labels.
+
+## Milestone 6: plan drafted, awaiting review
+
+`plan-milestone-6.md` (DRAFT): measure the **ceiling**. The project has measured floors
+since milestone 1 and never established how well these labels can be predicted at all, so
+0.881 has no scale. Model-free measurements already in the draft: the merged file is the
+union of the two sources; **only 33% of its positive cells are asserted by both**; one source
+recovers about half the other's positives (median balanced accuracy 0.749); and **molecules
+described by both sources carry 6.67 labels against 3.14 and 3.56** for single-source ones,
+which may be a learnable annotation artefact in every result so far.
+
+Four review points are open at the end of the draft.
+
+## Open, not yet scheduled: the compilation check
+
+From `note-2-from-sw-enose.md`, section 2. Two sources can share molecules legitimately, so
+InChIKey overlap cannot reveal that one re-reports the other. Exact agreement of values on
+shared molecules can. Two places it could go, still to decide:
+- **A label-only addendum to milestone 3 Phase A, marked as after the fact:** on molecules
+  shared by GoodScents, Leffingwell and Arctander, how often a source's full label set equals
+  Arctander's mapped set. This bears on Phase C's framing as an external test.
+- **Milestone 5:** exact numeric agreement across Pyrfume's numeric archives (for example
+  `abraham_2012` against Nagata), if milestone 5 uses them.
+
+## Milestone 4: done (18 Nov 2026)
+
+Results are in `plan-milestone-4.md`. All checks passed (C1 0.876, C2 0.505, C3 exact).
+- **Q2:** POM keeps 0.881 under rule 3, against 0.887 published.
+- **Q1: beyond similarity.** POM over Lookup-W below 0.5 similarity is +0.081 [+0.069, +0.093],
+  and single models clear it too.
+- **S1:** persists.
+- **S2:** the advantage over lookup shrinks with label size, clearly among source labels.
+- **Milestone 3 revised:** against Lookup-W, the forest is worse than lookup far out.
+- **Both pre-run expectations were wrong.**
+
 ## Milestone 5: plan drafted, awaiting review
 
 `plan-milestone-5.md` (DRAFT). The question: does POM's learned representation predict

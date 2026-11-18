@@ -279,3 +279,90 @@ the run does, single linkage chains some of them together through GS+LF molecule
    positives per receptor gives about 1.4 per fold, so per-receptor AUC is not measurable.
    **Stated limitation:** a pooled score weights heavily screened receptors more, so the
    result is dominated by the best-measured receptors among an already best-measured 6%.
+
+## Results (18 Nov 2026)
+
+Run once with `python demo_milestone5.py --sw-enose-dir ../sw-enose`, from `3c80750`, plan and
+amendment unmodified: 07:45 to 08:50, six POM trainings at about 10 minutes each. Log in
+`data/m5_run.log` (gitignored); per-fold table in `reports/07_m5_per_fold.csv`.
+
+### Checks: all passed
+
+- **C1:** the ported receptor term gives **0.7905** under sw-enose's own conditions against its
+  audited **0.791**. Reported, gating nothing: the floor on the 59 receptors under rule-3 folds
+  is **0.6332**.
+- **C2:** permuted labels give 0.4934 (D) and 0.4858 (E-held).
+- **C3:** 180 molecules give 176 distinct featurised graphs, and every fold model gives exactly
+  176 distinct embeddings. The four collapses are the stereoisomer pairs.
+
+### Verdict: **FAILURE**
+
+| Condition | Required | Observed | Met |
+|---|---|---|---|
+| Mean paired margin, E-held over D | ≥ 0.03 | **−0.0278** | no |
+| Folds with margin > 0 | 5/5 | **1/5** | no |
+| E-held over R0 | ≥ 0.05 | **−0.0153** | no |
+
+Pooled AUC over the 59 receptors' pairs, per fold:
+
+| | fold0 | fold1 | fold2 | fold3 | fold4 | mean | over R0 |
+|---|---|---|---|---|---|---|---|
+| R0 (receptor rate alone) | 0.677 | 0.695 | 0.587 | 0.587 | 0.619 | **0.6332** | — |
+| D (20 descriptors) | 0.641 | 0.642 | 0.689 | 0.587 | 0.670 | 0.6457 | +0.0125 |
+| **E-held (primary)** | 0.614 | 0.646 | 0.663 | 0.585 | 0.580 | **0.6179** | **−0.0153** |
+| E-all (in-sample) | 0.627 | 0.680 | 0.718 | 0.724 | 0.655 | 0.6809 | +0.0477 |
+| E-20 | 0.601 | 0.725 | 0.716 | 0.713 | 0.630 | 0.6770 | +0.0438 |
+| D + agonist profile | 0.650 | 0.695 | 0.683 | 0.676 | 0.637 | 0.6681 | +0.0349 |
+| E-held + agonist profile | 0.647 | 0.715 | 0.695 | 0.661 | 0.646 | 0.6729 | +0.0397 |
+
+### What it means
+
+1. **Nothing here predicts receptor responses well.** Every representation lands between 0.618
+   and 0.681 against a floor of 0.633. sw-enose's own descriptors beat the floor by **+0.0125**
+   in 2 of 5 folds, which is consistent with its own conclusion that the route is closed.
+2. **The clean embedding is worse than descriptors and worse than the floor.** A representation
+   that demonstrably generalises beyond similarity on percepts (milestone 4) contributes
+   nothing here. The plan's stated expectation was failure, and the reason given there stands:
+   the constraint is labels, not features.
+3. **Where there is most to learn, nothing learns.** On the 14 receptors with ≥ 10 positives,
+   D scores **0.5578** and E-held **0.4939** — at or below chance. Those receptors are where
+   the receptor-rate term has least to contribute, so what remains is chemistry alone, and
+   chemistry alone predicts nothing.
+4. **The honest-embedding decision changed the answer.** E-all, the embedding from a model
+   trained on all of GS+LF, beats E-held by **+0.0631**. Had the plan used the downloadable
+   model, as a practitioner would, it would have reported +0.0477 over the floor and +0.035
+   over descriptors — a far more flattering picture, from an embedding that had seen 163 of the
+   180 molecules' percept labels. It still would not have passed, at 3 of 5 folds.
+5. **Width, not leakage, explains most of E-held's poor showing.** E-20, the same embedding cut
+   to 20 principal components, beats E-held by **+0.0591** and nearly matches E-all. With about
+   144 training molecules, 256 features overfit. The E-20 control earned its place.
+
+### Not pre-specified, and therefore deciding nothing
+
+The margins of E-20 and E-all over D were not in the plan's secondary list; they are arithmetic
+on reported numbers and are labelled as after-the-fact. **E-20 − D = +0.0313 (3/5 folds)** and
+**E-all − D = +0.0352 (3/5 folds)**. Both clear the 0.03 mean but neither is positive in all 5
+folds, so **no variant passes the bar**, and the fold-to-fold variation (−0.04 to +0.13) is
+larger than the mean. A compressed embedding is a hypothesis worth a pre-registered test, not
+a result.
+
+### Findings for sw-enose beyond the verdict
+
+- **Its chemistry-free floor is mostly empty receptors.** 0.791 over all 1,020 receptors
+  becomes **0.633** on the 59 that have ≥ 5 positives, because 719 receptors have no agonist
+  and their all-negative pairs are separated for free. Its models were measured against a bar
+  that was high for the wrong reason, though they failed on their own terms regardless.
+- **The published representation cannot distinguish stereoisomers.** Geraniol/nerol, the two
+  menthols, **the two carvones** and an E/Z macrocycle have byte-identical featurised graphs,
+  because OpenPOM's featuriser encodes neither chirality nor double-bond geometry.
+- **The embedding is delivered anyway**: `reports/07_pom_embedding.csv.gz`, 256 dimensions for
+  all 180 M2OR odorants, from one model trained on all of GS+LF. On this evidence it should
+  not be expected to help, and a compressed form would be the thing to try.
+
+### The standing conclusion
+
+Six routes to receptor prediction have now failed on this data: measured-EC50 extrapolation,
+QM/MM, descriptor models, fingerprint neighbour lookup, and now a learned representation that
+works on percepts, in two forms. **The feature side of the question is closed.** What remains
+is the label side: 719 receptors with no agonist, and a median of 7 among those that have any.
+That is a measurement problem, not a modelling one.
