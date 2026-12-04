@@ -1,17 +1,17 @@
 # Plan: milestone 6, the ceiling — how well can these labels be predicted at all?
 
-**DRAFT, 18 Nov 2026. Not fixed until committed. No model has been run for this milestone.**
-The dataset statistics below were measured in this session and are model-free, the same
-category as milestone 1's counting.
+**Fixed 4 Dec 2026, before the run (committed before any model runs).** The dataset
+statistics below are model-free, the same category as milestone 1's counting.
 
 ## Why this comes now
 
 Rule 2 made the project measure the **floor** before every result, and that discipline has
 worked. Nothing in five milestones measures the **ceiling**. Milestone 4 scored 0.881 macro
-AUC and we cannot say whether that is near-perfect or mediocre, because we have never
-established how much of GS+LF's labelling is determined by structure at all.
+AUC (10-model ensemble; single-model mean 0.866) and we cannot say whether that is
+near-perfect or mediocre, because we have never established how much of GS+LF's labelling is
+determined by structure at all.
 
-Three measurements say the ceiling is the binding question:
+Three model-free measurements say the ceiling is the binding question:
 
 1. **Two-thirds of the positive labels come from one source only.** On the **2,325 molecules
    described by both** GoodScents and Leffingwell, the union holds 15,509 positive
@@ -21,8 +21,11 @@ Three measurements say the ceiling is the binding question:
    with median balanced accuracy **0.749**: median sensitivity **0.527**, median specificity
    0.985. Negatives are easy because labels are sparse; positives are not.
 3. **The merged file is the union.** Measured: GS+LF contains 15,478 of the 15,509 union cells
-   and nothing outside it. So the target every model in this project has been scored against
-   is a union of two sources that agree on a third of what they assert.
+   and nothing outside it (the 31-cell difference arises from upstream curation/isomer
+   collapsing: collapsing `IsomericSMILES` by connectivity merges 291 differing-label
+   isomer/duplicate groups in GoodScents and 89 in Leffingwell). So the target every model in
+   this project has been scored against is a union of two sources that agree on a third of what
+   they assert.
 
 A model trained and scored on that union may be learning two annotation conventions as much as
 odour. Nobody, here or in the published work, has measured how much.
@@ -33,8 +36,23 @@ odour. Nobody, here or in the published work, has measured how much.
 the merged file, against 3.14 for GoodScents-only and 3.56 for Leffingwell-only molecules.
 Source membership is an annotation fact, not a chemical one. If it is predictable from
 structure — because the two databases emphasise different chemistry — then part of every
-per-label AUC in this project, and in the published work, is a model learning *which database
-would list this molecule*. That has to be measured before it can be dismissed.
+per-label AUC in this project, and in the published work, could be a model learning *which
+database would list this molecule*.
+
+Model-free counts also show that **both-source and single-source molecules differ strongly in
+familiarity and molecular weight** under rule-3 folds:
+
+| Stratum | Molecules | Median NN sim | Frac `nn < 0.5` | Median MW | Mean labels |
+|---|---:|---:|---:|---:|---:|
+| Both sources | 2,325 | 0.607 | **14.0%** | 158.3 | 6.67 |
+| Single source (pooled) | 2,656 | 0.565 | **28.8%** | 182.3 | 3.31 |
+| GoodScents only | 1,593 | 0.541 | **36.2%** | 187.3 | 3.14 |
+| Leffingwell only | 1,063 | 0.594 | **17.8%** | 170.3 | 3.56 |
+
+Because single-source molecules are more than twice as likely to be unfamiliar (`nn < 0.5`) and
+carry higher false-negative contamination (one source's omissions rather than the union of two),
+simply comparing AUC on both-source vs single-source molecules conflates annotation density
+with chemical difficulty and label completeness. Q2 below is designed to separate these.
 
 ## Questions
 
@@ -42,17 +60,21 @@ would list this molecule*. That has to be measured before it can be dismissed.
   held-out molecules against (a) that source's labels and (b) the other source's. How much
   of the apparent accuracy survives an independent annotation of the same molecule?
 - **Q2 (primary), the membership artefact.** Is "described by both sources" predictable from
-  structure, and does per-label AUC differ between both-source and single-source molecules?
+  structure, what macro AUC does a pure membership predictor achieve across odour labels, and
+  does pooling across source strata inflate milestone 4's macro AUC relative to within-stratum
+  scoring?
 - **Q3 (secondary), where the ceiling bites.** Is the gap in Q1 uniform across labels, or
   concentrated in the ones milestone 3 called quality words?
 - **Q4 (primary), is the ceiling subjectivity or incompleteness?** When the two sources
-  disagree, is it because they perceive differently, or because one simply did not mention a
-  descriptor the other did? These have opposite consequences and the data can separate them.
+  disagree, is it because they perceive/define differently, or because one simply did not
+  mention a descriptor the other did? These have opposite consequences and the data can
+  separate them.
 
 ## Data
 
 OpenPOM's per-source files at the pinned commit `5434c4b`, already fetched
-(`sw_qsor.datasets.load_openpom_source`). Measured here, by connectivity key:
+(`sw_qsor.datasets.load_openpom_source`), deduplicated by InChIKey connectivity block via
+`collapse_duplicates` (ORing labels across stereoisomers/duplicates, matching `gslf_experiment`):
 
 | | Molecules |
 |---|---|
@@ -65,181 +87,190 @@ OpenPOM's per-source files at the pinned commit `5434c4b`, already fetched
 
 Labels: the **137** shared by both vocabularies (Leffingwell lacks `cortex`).
 
+**Fixed label eligibility for Q1:** on the 2,325 both-source molecules, GoodScents has 133
+labels with ≥ 10 positives and Leffingwell has 121. To keep same-source and cross-source
+strictly paired on identical labels, Q1 scores the **120-label intersection** (≥ 10 positives
+in *both* GoodScents and Leffingwell on the 2,325 both-source molecules).
+
+**Measured fold-level edge cases:**
+- Both-source molecules per rule-3 fold: `[490, 480, 467, 422, 466]`.
+- Among the 120 Q1 labels, 4/600 (GoodScents) and 14/600 (Leffingwell) `(label, fold)` cells
+  have 0 positives. Pooled scoring therefore uses `within_fold_ranks` (per `sw_qsor.evaluate`)
+  so fold offsets are removed before pooling.
+- In Leffingwell training fold 4, `weedy` has 0 positives (`imbalance_weights` gives weight 0.0
+  without error; `weedy` is excluded by the 120-label intersection).
+- Training sets are smaller than merged GS+LF (GoodScents ~3,134/fold, Leffingwell ~2,710/fold
+  vs merged ~3,985/fold). `TrainConfig` is kept fixed to milestone 4's settings (`epochs=62`,
+  `decay_steps=640`, so the LR step lands later in epoch terms on single-source runs).
+
 ## Q1: the cross-source ceiling
 
-**Design.** Rule-3 groups and 5 folds over all 4,981 molecules, as milestones 3–5 use.
+**Design.** Rule-3 groups and 5 folds over all 4,981 molecules, identical to milestones 3–5.
 
-For each source A in {GoodScents, Leffingwell} and each fold:
-- Train POM (milestone 4 settings, `sw_qsor.pom`, seed 0) on **A's labels** for A's molecules
-  that are **not in the test fold and share no rule-3 group with it**.
+For each source A in `{GoodScents, Leffingwell}` and each fold:
+- Train a single POM model (milestone 4 settings, `sw_qsor.pom`, **seed 0**) on **A's labels**
+  (137 shared labels) for A's molecules that are **not in the test fold** (because whole rule-3
+  groups go to folds, no training molecule shares a rule-3 group with the test fold).
 - Score the test-fold molecules **that are in both sources** twice: against A's labels
   (`same-source`) and against the other source's labels (`cross-source`).
 
-Both scorings use the identical model, identical molecules and identical folds. Only the
-answer key changes, so the gap isolates annotation source from everything else.
+Both scorings use the identical score matrix, identical molecules, identical folds and the
+identical **120-label intersection**. Only the answer key changes, so the gap isolates
+annotation source from everything else. Running **both directions** is mandatory: GoodScents
+has more positives than Leffingwell (11,373 vs 9,285), so prevalence asymmetry alone shifts
+one direction up and the other down.
 
-**Reported:** macro AUC over labels with ≥ 10 positives in the scored set, per fold and
-pooled, for same-source and cross-source, in both directions, with 2,000 joint group
-bootstraps (seed 0) on the paired difference. Also the chemistry-free floor (`F-MW`) under
-each answer key, because a lower cross-source AUC means little if the floor drops equally.
+**Reported:** macro AUC over the 120 intersection labels — both per-fold mean and pooled via
+`within_fold_ranks` — for same-source and cross-source in both directions, with 2,000 joint
+group bootstraps (seed 0) on the paired same-minus-cross difference (using within-fold-ranked
+pooled scores, so all 120 labels are scored without per-fold dropouts). Also the chemistry-free
+floor (`F-MW`) under each answer key.
 
-**The headline number this produces:** the cross-source macro AUC is an empirical ceiling for
-"predicting an independent expert's odour labels from structure". Milestone 4's 0.881, which
-was scored against the union of the same two sources, is then interpretable for the first
-time.
+**Scope caveat:** the 2,325 both-source molecules are the more familiar half of GS+LF
+(`14.0%` below 0.5 similarity vs `28.8%` for single-source), so Q1 estimates the cross-source
+ceiling on the more favourable half of the dataset.
 
 ## Q2: the membership artefact
 
-Two measurements, both cheap and both model-free in their target:
+Four complementary measurements, reusing milestone 4's committed POM out-of-fold ensemble
+scores (`data/m4_scores/pom_fold{f}_seed{0..9}.npy`, nothing retrained for POM):
 
 1. **Is membership learnable?** Predict "in both sources" (2,325 of 4,981) from structure with
-   RF-Morgan under the same rule-3 folds, against the F-MW floor. Report AUC. If it is near
-   chance the artefact cannot be exploited; if it is high, it can.
-2. **Does it inflate per-label AUC?** Take milestone 4's committed POM out-of-fold scores
-   (`data/m4_scores/`, already computed, nothing retrained) and recompute macro AUC separately
-   over both-source and single-source test molecules. A large gap means part of milestone 4's
-   headline reflects annotation density rather than chemistry.
+   RF-Morgan under the same rule-3 folds, against the `F-MW` floor. Report per-fold mean AUC.
+2. **Membership-only floor across odour labels.** Take the out-of-fold predicted membership
+   probability $\hat{P}(\text{in both} \mid x)$ from (1) as a *single label-agnostic score* for
+   all 112 milestone-3 labels (and all 138 labels), and compute its macro AUC against the merged
+   GS+LF labels. This directly measures how much odour AUC is available from knowing *which
+   databases list a molecule* with zero odour training.
+3. **Pooled vs within-stratum inflation (the clean artefact test).** Using milestone 4's
+   within-fold-ranked POM scores, compare **pooled macro AUC** over all 4,981 molecules against
+   the **size-weighted average of within-stratum macro AUCs** (`both`, `gs_only`, `lf_only`,
+   scored over labels with ≥ 10 positives in every stratum). If POM exploits learnable
+   membership to inflate its headline, pooled AUC will exceed the within-stratum average.
+4. **Descriptive stratum breakdown, distance-matched.** Report milestone 4's POM macro AUC
+   separately on `both` vs `single`, overall and **within matched NN-similarity bins**
+   (`< 0.5` and `0.5–0.7`), alongside `F-MW`, so the familiarity confound (14% vs 29% `< 0.5`)
+   is visible rather than hidden.
 
-**Stated now:** Q2 can only qualify milestone 4's number, never retract it. Milestone 4's
-verdict was a *margin over lookup and over a floor*, and all of those were measured on the
-same molecules, so an artefact that lifts every model equally does not create a margin.
+**Stated now:** Q2 can only qualify milestone 4's absolute AUC, never retract its verdict.
+Milestone 4's verdict was a *margin over lookup and over a floor* measured on the same
+molecules, so an artefact shared by every comparator does not create a margin.
 
 ## Q3: where the ceiling bites
 
-The Q1 same-minus-cross gap per label, against the label's total positives and against
-milestone 4's label categories (chemical / quality / source, fixed in `plan-milestone-4.md`).
-Reported with the same joint bootstrap. No threshold; this is descriptive.
+The Q1 same-minus-cross gap per label (both directions and their average), against the label's
+total positives and against milestone 4's fixed label categories (`chemical` / `quality` /
+`source`). Reported with the same 2,000-draw joint group bootstrap. Descriptive, no threshold.
 
 ## Q4: subjectivity or incompleteness?
 
-**Why this is the most consequential question in the milestone.** A low ceiling means one of
-two very different things:
+**Why Q1 and Q4 must be read jointly.** Under *random* positive omission (MCAR incompleteness:
+each source independently records a fraction $\alpha$ of true positives and no false
+positives), an optimal model loses very little ROC AUC on sparse labels (measured theoretical
+median drop vs *perfect* labels across the 120 labels at observed recalls is only **0.012**;
+mean **0.020**), and **same-source minus cross-source cancels to ~0 across both directions**.
+Therefore:
 
-- **Subjectivity.** Two experts smell the same molecule and describe it differently, partly
-  because receptor polymorphisms make people perceive differently. Irreducible. If this
-  dominates, the field is near its limit and better models are pointless.
-- **Incompleteness.** Neither database tries to list every applicable descriptor; each records
-  a few salient ones. Then a zero means *"not mentioned"*, not *"tested and absent"*, and
-  every model in this project and in the published work has been trained with unmentioned
-  labels as hard negatives. If this dominates, the ceiling is an artefact of how the target
-  was built, and a different training objective could move it.
+| Q1 same−cross gap (both directions) | Q4 extra-positive AUC | Interpretation |
+|---|---|---|
+| Small (< 0.02 or opposite signs) | High (≥ 0.65, above floor) | **Pure random incompleteness:** both sources sample the same chemical signal noisily. |
+| Large (≥ 0.05 in both directions) | High (≥ 0.65, above floor) | **Structured omission + source conventions:** sources share the core odour signal (A's model still ranks B's omitted positives well above negatives), while each also follows systematic source-specific habits. |
+| Large (≥ 0.05 in both directions) | Low (≤ 0.55 or overlaps floor) | **Genuine disagreement / subjectivity:** A's silence is informative; A's model cannot separate B's extra positives from negatives. |
 
-**The shape of the data already favours incompleteness**, which is why the test is worth
-pre-registering rather than assuming the answer. Measured here, on the 2,325 molecules both
-sources describe: GoodScents asserts 11,373 positive cells and Leffingwell 9,285, sharing only
-5,149. The failure is overwhelmingly one source asserting what the other omits, not the two
-contradicting each other. And the union roughly doubles the label count (6.67 against about
-3.3 for single-source molecules) rather than confirming it.
+**The test.** Reuses Q1's models without extra training. For each label on the 2,325
+both-source molecules, partition cells into:
 
-**The test.** It needs no extra training: it reuses Q1's models.
+- **A-positives** (`A = 1`) — and its subset **shared positives** (`A = 1, B = 1`)
+- **extra positives** (`B = 1, A = 0`) — **the question**
+- **shared negatives** (`A = 0, B = 0`)
 
-Define, for each label, the **extra positives**: cells where source B says 1 and source A says
-0, on molecules in both sources. Take the model trained on **A's labels** (Q1), and on
-held-out molecules compare how it scores:
-
-| Group | What a GoodScents-trained model should do |
-|---|---|
-| **A-positives** (A says 1) | score high — it was trained on these |
-| **extra positives** (B says 1, A says 0) | **the question** |
-| **shared negatives** (both say 0) | score low |
-
-Statistic: the AUC separating **extra positives from shared negatives**, pooled over labels
-with at least 10 extra positives, with 2,000 joint group bootstraps (seed 0). Run in both
-directions. The chemistry-free floor (`F-MW`) is computed for the same contrast, because
-extra positives might differ from shared negatives in molecular weight alone.
+Using within-fold-ranked scores from the model trained on A, compute the macro AUC separating
+**extra positives from shared negatives**, over labels with ≥ 10 extra positives (**99** labels
+for `GS→LF extra`, **126** for `LF→GS extra`, **97** in both), with 2,000 joint group
+bootstraps (seed 0) in both directions. Report **`F-MW`** on the exact same contrast, and
+report **`AUC(A-positives vs shared negatives)`** and **`AUC(shared positives vs shared
+negatives)`** alongside so the extra-positive AUC has a direct upper-bound scale.
 
 **Reading, fixed in advance:**
-
-- **Incompleteness dominates:** the extra-positive AUC is **≥ 0.65** and its interval lies
-  above the floor's. The model ranks the other source's extra positives well above negatives
-  it was trained to call negative, which means it had already learned those molecules carry
-  that quality and source A simply did not record it.
-- **Subjectivity dominates:** the extra-positive AUC is **≤ 0.55**, or its interval includes
-  the floor's. Source A's silence is informative, so the two sources genuinely differ.
-- **Between:** reported as a mixture, with the number.
+- **Incompleteness dominates:** extra-positive AUC **≥ 0.65** in both directions with both 95%
+  intervals above `F-MW`'s.
+- **Subjectivity dominates:** extra-positive AUC **≤ 0.55** in either direction, or its
+  interval overlaps `F-MW`'s.
+- **Between:** reported as a mixture, with the numbers and the ratio to `AUC(A=1 vs shared-0)`.
 
 **Caveat, stated now.** A high extra-positive AUC is also consistent with the two sources
-sharing a convention that a model can learn, rather than with either being right about the
-molecule. The test distinguishes *predictable omission* from *genuine disagreement*; it cannot
-confirm that the omitted label is perceptually correct. Nothing short of new panel data could.
+sharing a convention that a model can learn, rather than with either being perceptually right.
+The test separates *predictable omission* from *genuine disagreement*; confirming perceptual
+ground truth requires panel data.
 
-**What follows if incompleteness dominates:** the recommended next step becomes a training
-objective that treats unmentioned labels as unknown rather than negative, which is
-positive-unlabelled learning. That would be its own pre-registered milestone, not an
-extension of this one.
+**What follows if incompleteness dominates:** positive-unlabelled (PU) training becomes the
+recommended next experiment, as its own pre-registered milestone.
 
 ## Checks, before anything is read
 
-1. **C1, reproduction.** Trained on the merged labels instead, the same code must reproduce
-   milestone 4's rule-3 macro AUC of 0.8810 to within 0.01. This confirms the altered
-   training set is the only thing that changed.
-2. **C2, permuted labels.** One fold with the training labels permuted must give macro AUC in
-   0.45–0.55.
-3. **C3, answer-key independence.** The same-source and cross-source scorings must use
-   identical model outputs: assert that the score matrices are the same object before the two
-   AUC computations, so the gap cannot come from a code path.
+1. **C1, reproduction (single-model seed 0, fold 0).** Trained on fold 0's merged 138 GS+LF
+   training set with seed 0 through the exact same training helper, the code must reproduce
+   milestone 4's `data/m4_scores/pom_fold0_seed0.npy` fold-0 macro AUC to within **0.005**
+   (and report max absolute prediction difference, verifying determinism and identical code
+   paths without duplicating all 5 folds of milestone 4).
+2. **C2, permuted labels.** One fold (fold 0, GoodScents) with training labels row-permuted
+   (seed 0) must give macro AUC in **0.45–0.55**.
+3. **C3, answer-key independence.** Same-source and cross-source scorings must receive the
+   exact same score array object (`assert scores_same is scores_cross`), so no gap can arise
+   from code-path differences.
 
 ## The bar
 
-Q1 and Q4 are descriptive and have no pass/fail: they produce numbers the project does not
-have. What **is** fixed in advance is how they will be read. Q4's two thresholds are in its
-own section above; Q1's are here:
+Q1 and Q4 are descriptive; what is fixed in advance is how they will be read:
 
-- **A ceiling well below current scores:** cross-source macro AUC more than **0.05** below
-  same-source, with the bootstrap interval on the paired gap excluding 0. Then milestone 4's
-  0.881 substantially reflects source-specific convention, and every accuracy figure in this
-  project, including the published 0.8872, should be quoted against this ceiling.
-- **A ceiling close to current scores:** gap below 0.02, or an interval including 0. Then the
-  labels are largely source-independent and the accuracies mean what they appear to mean.
-- **Between:** reported as such, with the number.
-
-For Q2, "learnable membership" means RF-Morgan scores ≥ 0.70 against the F-MW floor; "inflates"
-means a both-source minus single-source macro AUC gap above 0.03.
+- **Q1 — ceiling well below current scores:** same-minus-cross gap **> 0.05 in both
+  directions**, with both 95% bootstrap intervals excluding 0.
+- **Q1 — ceiling close to current scores:** gap **< 0.02** in both directions, or intervals
+  including 0 (or opposite signs cancelling near 0).
+- **Q1 — between / asymmetric:** reported as such, with both directional numbers.
+- **Q2 — learnable membership:** RF-Morgan predicts `in_both` at **≥ 0.70 AUC** above `F-MW`.
+- **Q2 — artefact inflation:** pooled macro AUC exceeds the weighted within-stratum average by
+  **> 0.02**, OR the membership-only floor exceeds **0.55** macro AUC across the 112 odour labels.
+- **Q4:** thresholds above (≥ 0.65 vs ≤ 0.55, above `F-MW`, scaled against `A=1 vs shared-0`).
 
 ## Expectation, stated before the run
 
-For **Q4: incompleteness dominates**, with an extra-positive AUC around 0.70. The asymmetry
-in the counts points that way, and if it is right then the ceiling Q1 measures is softer than
-it looks. I record it as an expectation precisely because the measurement could embarrass it.
-
-For **Q1: a substantial gap, 0.05 or more.** Phase A measured only κ 0.42–0.56 between sources, and
-the measurements above show one source recovering about half the other's positives. I expect
-membership to be learnable (databases differ in coverage by chemical class) and the
-both-source molecules to score higher. If instead the gap is small, that would be strong
-evidence the labels capture something real and shared, and would raise my confidence in every
-earlier result.
-
-## What it changes either way
-
-This milestone does not produce a better model. It tells us whether to keep building models
-against these labels at all, and it gives every past and future number a scale. If the
-ceiling is low, the useful next step is better labels, not better architectures — and that
-conclusion would apply to the published work as much as to this project.
+- **Q4:** incompleteness contributes substantially, with extra-positive AUC around **0.70–0.78**
+  (clearly above `F-MW`, though below `A=1 vs shared-0`).
+- **Q1:** **smaller gap than the naïve κ suggests (around 0.02–0.05)** — because pure random
+  incompleteness cancels across directions, any gap above 0.02 in both directions reflects
+  genuine source-specific annotation habits, not merely the 50% recall rate.
+- **Q2:** membership is learnable (≥ 0.70 AUC, since GoodScents and Leffingwell differ in MW
+  and chemical coverage), and `both` will outscore `single` largely because `single` is more
+  unfamiliar; **pooled-vs-within-stratum inflation** will be modest (≤ 0.02).
 
 ## Not in milestone 6
 
 - New architectures, tuning, or changes to POM's settings.
-- Arctander (its vocabulary mapping covers 63 labels, and its provenance caveat from Phase A
-  would confound a ceiling estimate).
-- Any attempt to **correct** the labels. Measuring the ceiling is this milestone; acting on it
-  is a new question.
+- Arctander (vocabulary covers 66 labels, and the post-hoc compilation check in
+  `plan-milestone-3.md` shows strong Arctander → Leffingwell editorial lineage).
+- Any attempt to correct or PU-retrain on the labels.
 
 ## Deliverables
 
-- `demo_milestone6.py`, POM models cached per source and fold (10 trainings, about 90 minutes
-  at milestone 4's measured rate).
-- `reports/08_m6_ceiling.csv` (per label: same-source, cross-source, gap, extra positives,
-  extra-positive AUC, category) and a results section appended here whatever the outcome.
+- `sw_qsor/ceiling.py` + `tests/test_ceiling.py`: dataset alignment, Q1/Q2/Q3/Q4 metrics, C3
+  assertion.
+- `demo_milestone6.py` (with `--smoke` mode for fast verification without touching real cache);
+  POM models cached per source and fold (`data/m6_scores/`, 10 source trainings + C1/C2, ~90–100
+  minutes at milestone 4's measured rate).
+- `reports/08_m6_ceiling.csv` (per label: same-source, cross-source, gap in both directions,
+  extra positives, extra-positive AUC, A-positive reference AUC, category) and a results section
+  appended here whatever the outcome.
 
-## Open for review before this is committed
+## Review points (resolved in this revision)
 
-1. **The 0.05 "ceiling well below" threshold** and the 0.02 lower one.
-2. **Scoring only the 2,325 both-source molecules.** They are the only ones with two
-   annotations, but they are also the better-described half of the dataset, so the ceiling is
-   estimated on the most favourable molecules.
-3. **Both directions** (train GS score LF, and train LF score GS) rather than one, which
-   doubles the training cost to about 90 minutes.
-4. **Using milestone 4's cached scores for Q2** rather than retraining, which is free and
-   exact but ties Q2 to that run's seeds.
-5. **Q4's thresholds** (0.65 for incompleteness, 0.55 for subjectivity) and its contrast,
-   extra positives against shared negatives rather than against all of source A's negatives.
+1. **Q1 thresholds & both directions:** both directions retained as mandatory; the 0.05 / 0.02
+   bands now require consistency across directions so prevalence asymmetry cannot mimic a drop.
+2. **Both-source subset bias:** quantified model-free (`14.0%` vs `28.8%` `< 0.5` NN sim) and
+   stated explicitly as an upper-bound caveat.
+3. **Label pairing & fold sparsity:** fixed to the 120-label intersection (≥ 10 positives in
+   both sources) with `within_fold_ranks` for pooled scoring.
+4. **Q2 design:** replaced unconfounded `both vs single` with pooled-minus-within-stratum
+   inflation, a membership-only odour floor, and NN-bin-matched `both vs single`.
+5. **C1 target bug fixed:** single seed-0 POM reproduces milestone 4's single-model seed-0
+   (~0.866), not the 10-model ensemble's 0.8810.

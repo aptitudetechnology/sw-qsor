@@ -441,3 +441,30 @@ Secondary, deciding nothing; point estimates only, over labels with ≥ 5 positi
 What would move this is a different representation or model tested on the distant bins under
 the same protocol. That is a new question for a new plan, per milestone 2's rule against re-running
 with changed settings.
+
+## Post-hoc addendum (4 Dec 2026): compilation check on Arctander vs GoodScents and Leffingwell
+
+*Measured after the fact, prompted by `note-2-from-sw-enose.md` section 2. Decides nothing in
+milestone 3; sharpens Phase A's provenance caveat and Phase C's framing.*
+
+Phase A measured per-label Cohen's κ on shared molecules. A sharper check for direct editorial
+inheritance is **exact full-vector equality** across all 66 mapped labels (`reports/05_arctander_vocab.csv`)
+on shared molecules, stratified by the molecule's label count $k$ (matching a 3- to 5-label
+set identically out of 66 labels is rare by chance):
+
+| Pair | Shared (both ≥ 1) | Exact match | Mean Jaccard | Exact @ $k=2$ | Exact @ $k=3$ | Exact @ $k=4$ | Exact @ $k \ge 5$ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **Arctander vs Leffingwell** | 1,142 | **18.6%** | **0.538** | **27.4%** (93/339) | **19.7%** (62/315) | **8.3%** (19/228) | **3.5%** (6/170) |
+| GoodScents vs Leffingwell | 2,083 | 11.1% | 0.442 | 14.9% (68/455) | 10.2% (45/442) | 5.1% (17/336) | 0.2% (1/583) |
+| Arctander vs GoodScents | 1,233 | 6.9% | 0.372 | 11.2% (41/366) | 5.4% (18/335) | 2.1% (5/241) | 0.6% (1/169) |
+
+Twenty-five shared molecules match identically between Arctander and Leffingwell on ≥ 4
+mapped labels (for example `ARSLOAKOWGOSEX`: `['floral', 'oily', 'orange', 'rose', 'winey']`).
+At $k \ge 3$–$5$, exact multi-label matches between Arctander and Leffingwell occur 3.6×–17×
+more often than between Arctander and GoodScents or between GoodScents and Leffingwell.
+
+**Reading:** direct editorial lineage from Arctander into Leffingwell is quantitatively
+confirmed. Phase C held out Arctander-only *molecules* (no molecule leakage), so its test
+molecules were unseen, but its *annotation tradition* is not independent of Leffingwell's half
+of the training set. Conversely, GoodScents vs Leffingwell (milestone 6's contrast) is
+materially cleaner.

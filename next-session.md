@@ -85,17 +85,6 @@ from note 2: the constraint is labels, not features. 719 of 1,020 receptors have
 only 59 have ≥ 5 positives. So the question is whether a learned embedding beats sw-enose's 20
 descriptors on those 59, not whether it supplies missing receptor data.
 
-## Open, not yet scheduled: the compilation check
-
-From `note-2-from-sw-enose.md`, section 2. Two sources can share molecules legitimately, so
-InChIKey overlap cannot reveal that one re-reports the other. Exact agreement of values on
-shared molecules can. Two places it could go, still to decide:
-- **A label-only addendum to milestone 3 Phase A, marked as after the fact:** on molecules
-  shared by GoodScents, Leffingwell and Arctander, how often a source's full label set equals
-  Arctander's mapped set. This bears on Phase C's framing as an external test.
-- **Milestone 5:** exact numeric agreement across Pyrfume's numeric archives (for example
-  `abraham_2012` against Nagata), if milestone 5 uses them.
-
 ## Milestone 4: done (18 Nov 2026)
 
 Results are in `plan-milestone-4.md`. All checks passed (C1 0.876, C2 0.505, C3 exact).
@@ -123,59 +112,36 @@ sw-enose's floor at 0.7905 vs 0.791).
 **Standing conclusion:** six routes to receptor prediction have failed. The feature side is
 closed; the constraint is labels.
 
-## Milestone 6: plan drafted, awaiting review
+## Milestone 6: plan revised, code verified, awaiting commit & run
 
-`plan-milestone-6.md` (DRAFT): measure the **ceiling**. The project has measured floors
-since milestone 1 and never established how well these labels can be predicted at all, so
-0.881 has no scale. Model-free measurements already in the draft: the merged file is the
-union of the two sources; **only 33% of its positive cells are asserted by both**; one source
-recovers about half the other's positives (median balanced accuracy 0.749); and **molecules
-described by both sources carry 6.67 labels against 3.14 and 3.56** for single-source ones,
-which may be a learnable annotation artefact in every result so far.
+`plan-milestone-6.md` (DRAFT, revised 4 Dec 2026): measure the **ceiling** (Q1), **membership
+artefact** (Q2), **where the ceiling bites** (Q3), and **subjectivity vs incompleteness** (Q4).
+Revisions incorporated before running:
+- **Q1 & Q4 joint reading:** random (MCAR) incompleteness cancels across both directions
+  (median theoretical drop vs perfect labels is only 0.012), so a ≥ 0.05 gap in *both*
+  directions requires structured source divergence, not uniform omission. Q1 fixes the
+  120-label intersection (≥ 10 positives in both sources on the 2,325 both-source molecules)
+  with `within_fold_ranks`.
+- **Q2 unconfounded:** model-free counts show `single`-source molecules have >2× as many
+  unfamiliar molecules (`28.8%` vs `14.0%` `< 0.5` similarity) and higher MW (`182.3` vs
+  `158.3`). Q2 now tests pooled-minus-within-stratum inflation, a membership-only odour floor,
+  and NN-bin-matched `both` vs `single`.
+- **C1 target bug fixed:** single seed-0 POM reproduces milestone 4's single-model seed-0
+  (~0.866), not the 10-model ensemble's 0.8810.
+- **Implemented & smoke-tested:** `sw_qsor/ceiling.py`, `tests/test_ceiling.py`, and
+  `demo_milestone6.py` (`--smoke` passed; real caches and reports untouched).
 
-Four review points are open at the end of the draft.
+**Next:** review and commit `plan-milestone-6.md` + `sw_qsor/ceiling.py` + `demo_milestone6.py`,
+then run `.venv/bin/python demo_milestone6.py` (~90–100 min on CPU).
 
-## Open, not yet scheduled: the compilation check
+## Compilation check: done (4 Dec 2026)
 
-From `note-2-from-sw-enose.md`, section 2. Two sources can share molecules legitimately, so
-InChIKey overlap cannot reveal that one re-reports the other. Exact agreement of values on
-shared molecules can. Two places it could go, still to decide:
-- **A label-only addendum to milestone 3 Phase A, marked as after the fact:** on molecules
-  shared by GoodScents, Leffingwell and Arctander, how often a source's full label set equals
-  Arctander's mapped set. This bears on Phase C's framing as an external test.
-- **Milestone 5:** exact numeric agreement across Pyrfume's numeric archives (for example
-  `abraham_2012` against Nagata), if milestone 5 uses them.
-
-## Milestone 4: done (18 Nov 2026)
-
-Results are in `plan-milestone-4.md`. All checks passed (C1 0.876, C2 0.505, C3 exact).
-- **Q2:** POM keeps 0.881 under rule 3, against 0.887 published.
-- **Q1: beyond similarity.** POM over Lookup-W below 0.5 similarity is +0.081 [+0.069, +0.093],
-  and single models clear it too.
-- **S1:** persists.
-- **S2:** the advantage over lookup shrinks with label size, clearly among source labels.
-- **Milestone 3 revised:** against Lookup-W, the forest is worse than lookup far out.
-- **Both pre-run expectations were wrong.**
-
-## Milestone 5: plan drafted, awaiting review
-
-`plan-milestone-5.md` (DRAFT). The question: does POM's learned representation predict
-sw-enose's receptor responses better than its own 20 descriptors, on the 59 receptors with
-at least 5 positives? Recomputed here from sw-enose's data rather than cited: 59 receptors,
-2,730 pairs, 517 positives, median 7 positives each; rule-3 groups on the 180 molecules give
-115 groups and 5 folds of 36; every fold has at least 69 positives; no molecule is bondless,
-so POM's hard limit does not bite here.
-
-The design point that needed care: **163 of the 180 molecules are in GS+LF**, so a POM model
-trained on all of it has seen most test molecules with their percept labels. The primary
-embedding is therefore **E-held**, retrained per fold with the test fold's rule-3 groups
-excluded (5 trainings, about 45 minutes). E-all is reported alongside.
-
-The plan states in advance that failure is the more likely outcome, because the constraint is
-labels, not features. Five points are open for review at the end of the draft.
-
-**Before committing it:** settle those five, write `sw_qsor/receptors.py` with tests, then
-commit the plan, and only then run.
+Appended as a post-hoc addendum to `plan-milestone-3.md`. On the 66 mapped labels, exact
+full-vector matches on shared molecules are **18.6%** for Arctander vs Leffingwell (mean
+Jaccard 0.538; 19.7% at k=3, 8.3% at k=4, 3.5% at k≥5) against **6.9%** for Arctander vs
+GoodScents and **11.1%** for GoodScents vs Leffingwell (0.2% at k≥5). Quantitative confirmation
+of direct Arctander → Leffingwell editorial lineage; GoodScents vs Leffingwell (milestone 6) is
+materially cleaner.
 
 ## Standing practice (unchanged)
 
