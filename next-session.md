@@ -112,27 +112,33 @@ sw-enose's floor at 0.7905 vs 0.791).
 **Standing conclusion:** six routes to receptor prediction have failed. The feature side is
 closed; the constraint is labels.
 
-## Milestone 6: plan revised, code verified, awaiting commit & run
+## Milestone 6: done (4 Dec 2026) — INCOMPLETENESS DOMINATES, NO MEMBERSHIP INFLATION
 
-`plan-milestone-6.md` (DRAFT, revised 4 Dec 2026): measure the **ceiling** (Q1), **membership
-artefact** (Q2), **where the ceiling bites** (Q3), and **subjectivity vs incompleteness** (Q4).
-Revisions incorporated before running:
-- **Q1 & Q4 joint reading:** random (MCAR) incompleteness cancels across both directions
-  (median theoretical drop vs perfect labels is only 0.012), so a ≥ 0.05 gap in *both*
-  directions requires structured source divergence, not uniform omission. Q1 fixes the
-  120-label intersection (≥ 10 positives in both sources on the 2,325 both-source molecules)
-  with `within_fold_ranks`.
-- **Q2 unconfounded:** model-free counts show `single`-source molecules have >2× as many
-  unfamiliar molecules (`28.8%` vs `14.0%` `< 0.5` similarity) and higher MW (`182.3` vs
-  `158.3`). Q2 now tests pooled-minus-within-stratum inflation, a membership-only odour floor,
-  and NN-bin-matched `both` vs `single`.
-- **C1 target bug fixed:** single seed-0 POM reproduces milestone 4's single-model seed-0
-  (~0.866), not the 10-model ensemble's 0.8810.
-- **Implemented & smoke-tested:** `sw_qsor/ceiling.py`, `tests/test_ceiling.py`, and
-  `demo_milestone6.py` (`--smoke` passed; real caches and reports untouched).
+Results are in `plan-milestone-6.md` (`reports/08_m6_ceiling.csv`). All checks passed
+(C1 bit-exact `0.8641` vs M4 `0.8641`, `max_abs_pred_diff = 0.00e+00`; C2 `0.5063`; C3
+enforced).
 
-**Next:** review and commit `plan-milestone-6.md` + `sw_qsor/ceiling.py` + `demo_milestone6.py`,
-then run `.venv/bin/python demo_milestone6.py` (~90–100 min on CPU).
+- **Q1 (cross-source ceiling, 120 intersection labels):** asymmetric, mean gap `+0.0201`
+  (`GS→LF`: `0.8332 → 0.8462`, gap **`−0.0130 [−0.0226, −0.0043]`**; `LF→GS`: `0.8716 →
+  0.8185`, gap **`+0.0532 [+0.0456, +0.0620]`**, where `F-MW` also drops `+0.0395`). On a
+  fixed answer key, cross-source transfer loses only `0.015–0.025` AUC; Leffingwell is
+  systematically cleaner than GoodScents.
+- **Q2 (membership artefact):** `in_both` is learnable (`0.7002` RF-Morgan vs `0.6112` F-MW),
+  **but does not inflate M4's AUC** (`+0.0075` pooled-vs-within-stratum inflation; `0.5492`
+  membership-only floor; `0.0000` `both` vs `single` gap below 0.5 similarity).
+- **Q3 (where the ceiling bites):** frequency-independent (`rho = −0.031`, `p = 0.733`),
+  concentrated in `quality` labels (mean gap `+0.0535` vs `+0.0206` chemical and `+0.0157`
+  source); only 7/120 labels exceed `+0.05` in both directions (sharpest genuine
+  disagreements: `aromatic`, `metallic`).
+- **Q4 (subjectivity vs incompleteness):** **incompleteness overwhelmingly dominates** —
+  `GS→LF` extra-positive AUC **`0.8232 [0.8115, 0.8327]`** (98.8% of its own `0.8336` A-pos
+  ref; `F-MW = 0.6308`), `LF→GS` extra-positive AUC **`0.7729 [0.7622, 0.7809]`** (`0.8658`
+  A-pos ref; `F-MW = 0.5933`). Shared positives vs shared negatives hit `0.880` in both
+  directions.
+
+**Next candidate milestone (not yet drafted):** positive-unlabelled (PU) training objective on
+GS+LF, testing whether treating unmentioned zeros as unlabelled beats standard BCE on
+cross-source transfer and `< 0.5` similarity molecules.
 
 ## Compilation check: done (4 Dec 2026)
 

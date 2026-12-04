@@ -97,6 +97,13 @@ set, neither dataset shows learning beyond similarity for that forest. Milestone
 (`plan-milestone-4.md`) tested the published graph network (OpenPOM, reimplemented). Under rule 3
 it keeps 0.881 of its published 0.887 macro AUC, and on unfamiliar molecules it beats
 similarity lookup clearly (+0.08 AUC), so the earlier limit belongs to fingerprint forests.
+Milestone 5 (`plan-milestone-5.md`) tested POM's embedding on sw-enose's 59 receptors with ≥ 5
+positives and failed (−0.028 below 20 descriptors, 1/5 folds), closing the feature route on
+receptors. Milestone 6 (`plan-milestone-6.md`) measured the cross-source ceiling and found
+that low GoodScents–Leffingwell overlap (33% shared positives) is overwhelmingly incomplete
+annotation rather than subjectivity (extra-positive AUCs 0.823 and 0.773 vs F-MW 0.631/0.593),
+with negligible membership inflation (+0.0075 pooled vs within-stratum) and only 0.015–0.025
+cross-source loss on a fixed answer key.
 
 ```
 python -m venv .venv && .venv/bin/pip install -e '.[test]'

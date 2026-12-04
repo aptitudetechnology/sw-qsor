@@ -274,3 +274,103 @@ Q1 and Q4 are descriptive; what is fixed in advance is how they will be read:
    inflation, a membership-only odour floor, and NN-bin-matched `both vs single`.
 5. **C1 target bug fixed:** single seed-0 POM reproduces milestone 4's single-model seed-0
    (~0.866), not the 10-model ensemble's 0.8810.
+
+---
+
+## Results (4 Dec 2026)
+
+Run once via `python demo_milestone6.py` against commit `5bb9274` (plan unmodified; log in
+`data/m6_run.log`, per-label table in `reports/08_m6_ceiling.csv`).
+
+### Checks (all passed)
+
+- **C1 (single-model seed-0 reproduction, fold 0):** `0.8641` vs M4 `pom_fold0_seed0.npy`
+  `0.8641` (`diff +0.0000`, `max_abs_pred_diff = 0.00e+00`, bit-exact).
+- **C2 (permuted fold-0 GoodScents):** `0.5063` (within `0.45–0.55`).
+- **C3 (answer-key independence):** verified by object-identity assertion inside
+  `q1_ceiling_stats`.
+
+### Q1: Cross-source ceiling (120 intersection labels, 2,325 both-source molecules)
+
+| Direction | Model | Same-source (pooled) | Cross-source (pooled) | Paired gap [95% group CI] | Fold mean (same → cross) |
+|---|---|---:|---:|---|---|
+| **Train GS → score GS vs LF** | **POM** | 0.8332 | **0.8462** | **−0.0130 [−0.0226, −0.0043]** | 0.8309 → 0.8466 |
+| Train GS → score GS vs LF | F-MW | 0.6490 | 0.6522 | −0.0033 [−0.0130, +0.0065] | — |
+| **Train LF → score LF vs GS** | **POM** | 0.8716 | **0.8185** | **+0.0532 [+0.0456, +0.0620]** | 0.8706 → 0.8187 |
+| Train LF → score LF vs GS | F-MW | 0.6681 | 0.6286 | +0.0395 [+0.0297, +0.0488] | — |
+
+**Reading per pre-registered bar:** **asymmetric / close to current scores on average**
+(opposite signs across directions: `−0.0130` GS→LF, `+0.0532` LF→GS; mean `+0.0201`).
+Running both directions alongside `F-MW` is what made this legible:
+
+- **A GoodScents-trained POM scores *higher* on Leffingwell's independent labels (`0.8462`)
+  than on GoodScents' own labels (`0.8332`).**
+- Holding the **answer key fixed**, cross-source transfer loses only **`0.015–0.025` AUC**:
+  scoring against LF gives `0.8716` (train LF) vs `0.8462` (train GS); scoring against GS
+  gives `0.8332` (train GS) vs `0.8185` (train LF).
+- Even the chemistry-free floor `F-MW` shows a `+0.0395` gap in the `LF→GS` direction,
+  showing that **Leffingwell's labels are systematically cleaner / more structure-determined
+  than GoodScents'**, not that the two sources disagree on what molecules smell like.
+
+### Q2: Membership artefact
+
+| Measurement | Result | Bar | Reading |
+|---|---|---|---|
+| **Q2.1** Predict `in_both` (RF-Morgan vs F-MW) | **0.7002** (folds 0.672–0.732) vs 0.6112 | ≥ 0.70 | **Learnable** (just clears bar) |
+| **Q2.2** Membership-only floor (112 / 138 labels) | **0.5492** (pooled 0.5466) / 0.5423 | > 0.55 | **Below inflation bar** |
+| **Q2.3** Pooled vs within-stratum (58 labels) | pooled `0.8690` vs within `0.8615` (**`+0.0075`**) | > 0.02 | **No meaningful inflation** |
+| — Within-stratum breakdown | `both` `0.8623`, `gs_only` `0.8394`, **`lf_only` `0.8932`** | — | LF cleanliness drives stratum gap |
+| **Q2.4** Distance-matched `both` vs `single` (all, 126 labels) | `0.8705` vs `0.8796` (`−0.0090`) | — | `single` slightly higher |
+| **Q2.4** Distance-matched `nn < 0.5` (45 labels) | `0.8413` vs `0.8413` (**`0.0000`**) | — | **Exact zero gap far out** |
+| **Q2.4** Distance-matched `nn 0.5–0.7` (113 labels) | `0.8682` vs `0.8866` (`−0.0184`) | — | `lf_only` lifts `single` |
+
+**Reading:** database membership is weakly learnable from structure (`0.7002`), **but it does
+not inflate milestone 4's headline AUC** (`+0.0075` pooled-vs-within-stratum inflation;
+`0.0000` difference below 0.5 similarity; membership-only floor `0.5492`).
+
+### Q3: Where the ceiling bites (120 intersection labels)
+
+- Correlation with total positives: `Spearman rho = −0.031 (p = 0.733)` — frequency does not
+  drive the gap.
+- By milestone 4's fixed categories (average of both directional gaps):
+  - **`quality` (12 labels):** mean **`+0.0535`**, median **`+0.0538`** (3× larger than the
+    others).
+  - `chemical` (14 labels): mean `+0.0206`, median `+0.0157`.
+  - `source` (94 labels): mean `+0.0157`, median `+0.0110`.
+- Only **7 of 120 labels** exceed `+0.05` gap in both directions (`aromatic`, `bitter`,
+  `black currant`, `celery`, `ketonic`, `metallic`, `ripe`). The sharpest genuine
+  disagreements are **`aromatic`** (`gs_cross = 0.4964`, `lf_cross = 0.5394`, Q4 extra AUCs
+  `0.520 / 0.589`) and **`metallic`** (`lf_cross = 0.5313`, Q4 extra AUCs `0.569 / 0.518`),
+  where the two sources use the word differently.
+
+### Q4: Subjectivity or incompleteness?
+
+| Direction | Eligible labels | POM extra-positive AUC [95% CI] | F-MW extra AUC [95% CI] | A-pos ref (`A=1` vs shared 0) | Shared-pos ref (`A=B=1` vs shared 0) |
+|---|---:|---|---|---|---|
+| **Train GS → LF extra** | 99 | **0.8232 [0.8115, 0.8327]** | 0.6308 [0.6168, 0.6437] | 0.8336 | 0.8801 |
+| **Train LF → GS extra** | 126 | **0.7729 [0.7622, 0.7809]** | 0.5933 [0.5820, 0.6037] | 0.8658 | 0.8800 |
+
+**Reading per pre-registered bar: INCOMPLETENESS OVERWHELMINGLY DOMINATES.** Both directions
+land far above the `0.65` bar and `+0.18–0.19` above `F-MW`:
+
+- A GoodScents-trained POM ranks **Leffingwell's unmentioned positives (`LF=1, GS=0`) at
+  `0.8232` — 98.8% of its own `0.8336` AUC on GoodScents' own positives**, even though those
+  molecules were treated as negatives in GoodScents' annotation.
+- A Leffingwell-trained POM ranks GoodScents' extra positives at `0.7729` (89.3% of its
+  `0.8658` A-positive reference).
+- On **shared positives vs shared negatives**, single-model POM hits **`0.880` in both
+  directions** (`0.8801` and `0.8800`).
+
+### What it means (and next step)
+
+1. **Milestone 4's `0.881` is real, not an annotation or membership artefact.** Cross-source
+   transfer loses only `0.015–0.025` AUC on a fixed answer key, pooled-vs-stratum membership
+   inflation is only `+0.0075`, and `both` vs `single` below 0.5 similarity is `0.0000`.
+2. **The low raw agreement between GoodScents and Leffingwell (33% shared positive cells) is
+   overwhelmingly incomplete annotation, not perceptual subjectivity.** Both databases record
+   a partial subset of a shared chemical odour signal; genuine semantic disagreement is
+   confined to a handful of quality/ambiguous words (`aromatic`, `metallic`).
+3. **Recommended next milestone (pre-registered separately):** positive-unlabelled (PU)
+   training — treating unmentioned zeros as unlabelled rather than hard negatives, and testing
+   whether PU loss improves cross-source and distant-molecule generalisation over standard
+   binary cross-entropy on the same rule-3 splits.
