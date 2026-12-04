@@ -136,9 +136,21 @@ enforced).
   A-pos ref; `F-MW = 0.5933`). Shared positives vs shared negatives hit `0.880` in both
   directions.
 
-**Next candidate milestone (not yet drafted):** positive-unlabelled (PU) training objective on
-GS+LF, testing whether treating unmentioned zeros as unlabelled beats standard BCE on
-cross-source transfer and `< 0.5` similarity molecules.
+## Milestone 7: done (5 Dec 2026) — STOP (NULL / CLOSED ON RANKING)
+
+Results are in `plan-milestone-7.md` (`reports/09_m7_pu.csv`). All checks passed
+(C1 bit-exact `0.00e+00`, C2 finite/convergent, C3 permuted `0.5229`).
+
+- **Phase 1 gate (cross-source `GS ↔ LF`, 120 labels, seed 0):**
+  - `GS → LF`: `POM-BCE 0.8458 → POM-PUEM 0.8513`, **`+0.0055 [+0.0019, +0.0092]`** (CI > 0, fails `+0.010` bar).
+  - `LF → GS`: `POM-BCE 0.8148 → POM-PUEM 0.8175`, **`+0.0027 [−0.0003, +0.0062]`** (fails `+0.010` bar).
+  - PR-AUC flat (`+0.0033` / `−0.0005`); extra-positive AUC `+0.0053` / `+0.0042`.
+- **Phase 2 does not run.** Standard BCE already sits within ~0.005 AUC of the PU-adjusted
+  ranking ceiling even at 48–60% omission, closing the missing-label loss route on GS+LF.
+- **Side finding on calibration:** `PU-EM` lifts mean predicted probability on cross-source
+  positives (`0.306 → 0.435`, `0.261 → 0.407`); and dropping OpenPOM's `BCE(2l − 1, y)` quirk
+  for plain `BCEWithLogitsLoss` cuts cross-source Brier error by 27–40% (`0.0431 → 0.0258`,
+  `0.0424 → 0.0310`) at virtually identical ROC AUC.
 
 ## Compilation check: done (4 Dec 2026)
 

@@ -103,7 +103,11 @@ receptors. Milestone 6 (`plan-milestone-6.md`) measured the cross-source ceiling
 that low GoodScents–Leffingwell overlap (33% shared positives) is overwhelmingly incomplete
 annotation rather than subjectivity (extra-positive AUCs 0.823 and 0.773 vs F-MW 0.631/0.593),
 with negligible membership inflation (+0.0075 pooled vs within-stratum) and only 0.015–0.025
-cross-source loss on a fixed answer key.
+cross-source loss on a fixed answer key. Milestone 7 (`plan-milestone-7.md`) tested whether
+propensity-aware PU-EM training improves cross-source ranking over standard BCE under 48–60%
+single-source omission and stopped at the Phase 1 gate (`+0.0055` GS→LF, `+0.0027` LF→GS vs
+`+0.010` bar; PR-AUC flat), closing the training-objective route on GS+LF ranking while
+showing plain BCE cuts OpenPOM's `2l − 1` Brier calibration error by 27–40%.
 
 ```
 python -m venv .venv && .venv/bin/pip install -e '.[test]'

@@ -184,3 +184,63 @@ Evaluated on **`POM-PUEM − POM-BCE`** (`POM-PUEM − POM-orig` reported alongs
   `data/m7_scores/`.
 - `reports/09_m7_pu.csv` (per-label `POM-orig`, `POM-BCE`, `POM-PUEM` cross-source ROC AUC,
   PR-AUC, and margins) and a results section appended here whatever the outcome.
+
+---
+
+## Phase 1 results (5 Dec 2026) — STOP (null / closed on ranking)
+
+Run once via `python demo_milestone7.py --phase 1` against commit `8225b90` (plan unmodified;
+log in `data/m7_run.log`, per-label table in `reports/09_m7_pu.csv`).
+
+### Checks (all passed)
+
+- **C1 (exact BCE reduction, fold-0 GS, `c == 1`):** `max_abs_pred_diff = 0.00e+00` (bit-exact).
+- **C2 (training stability):** zero non-finite losses across all 20 trainings; smooth
+  convergence (`gs_puem` loss `142–151 → 50–54`, mean unlabelled soft target `zero_y`:
+  `0.019 → 0.023`; `lf_puem` loss `97–99 → 32–40`, `zero_y`: `0.019–0.023 → 0.030–0.037`,
+  matching Leffingwell's lower recall `0.398` vs GoodScents' `0.524`).
+- **C3 (permuted fold-0 GS `PU-EM`):** macro ROC AUC `0.5229` (within `0.45–0.55`).
+
+### Q1 & Q1b: Cross-source ROC AUC (120 intersection labels, 2,325 both-source molecules)
+
+| Direction | `POM-orig` | `POM-BCE` | `POM-PUEM` | **`PUEM − BCE` [95% CI]** | `PUEM − orig` [95% CI] | Gate (`≥ +0.010, CI > 0`) | Extra-pos (`Q1b`) `BCE → PUEM` |
+|---|---:|---:|---:|---|---|---|---:|
+| **GS → LF** | 0.8462 | 0.8458 | **0.8513** | **`+0.0055 [+0.0019, +0.0092]`** | `+0.0051 [−0.0002, +0.0105]` | **FAIL** | `0.8206 → 0.8260` (`+0.0053`) |
+| **LF → GS** | 0.8185 | 0.8148 | **0.8175** | **`+0.0027 [−0.0003, +0.0062]`** | `−0.0009 [−0.0049, +0.0033]` | **FAIL** | `0.7693 → 0.7735` (`+0.0042`) |
+
+Same-source `PUEM − BCE`: `+0.0024 [−0.0009, +0.0061]` (`0.8282 → 0.8307`) on GS;
+`+0.0008 [−0.0022, +0.0040]` (`0.8700 → 0.8708`) on LF.
+
+### Q2 & Q3 (secondary): PR-AUC and calibration on cross-source targets
+
+| Direction | Metric | `POM-orig` | `POM-BCE` | `POM-PUEM` | `PUEM − BCE` [95% CI] |
+|---|---|---:|---:|---:|---|
+| **GS → LF** (base `0.0329`) | PR-AUC (AP) | — | 0.2198 | 0.2232 | `+0.0033 [−0.0024, +0.0109]` |
+| | Brier score | 0.0431 | **0.0258** | 0.0314 | |
+| | `mean_p(pos)` / `mean_p(neg)` | `0.457 / 0.132` | `0.306 / 0.029` | **`0.435 / 0.051`** | |
+| **LF → GS** (base `0.0393`) | PR-AUC (AP) | — | 0.2068 | 0.2063 | `−0.0005 [−0.0058, +0.0043]` |
+| | Brier score | 0.0424 | **0.0310** | 0.0376 | |
+| | `mean_p(pos)` / `mean_p(neg)` | `0.413 / 0.116` | `0.261 / 0.024` | **`0.407 / 0.052`** | |
+
+### Verdict & what it means
+
+**PHASE 1 GATE VERDICT: STOP (NULL / CLOSED ON RANKING).** Phase 2 (merged GS+LF, 3 seeds)
+does not run.
+
+1. **Elkan & Noto's rank-invariance theorem holds in practice on GS+LF.** Even under 48–60%
+   single-source omission, `PU-EM` moves cross-source ROC AUC by only **`+0.0055`** (`GS→LF`,
+   CI strictly above 0 but half the `+0.010` bar) and **`+0.0027`** (`LF→GS`, CI touches 0),
+   and leaves PR-AUC essentially unchanged (`+0.0033` / `−0.0005`). The pre-run expectation
+   (`−0.005` to `+0.010`, failing the bar) was right.
+2. **Probability recovery behaves as predicted, and exposes OpenPOM's `2l − 1` calibration
+   bug.** `PU-EM` lifts mean predicted probability on independent cross-source positives by
+   +42%–56% (`0.306 → 0.435`, `0.261 → 0.407`), while slightly raising Brier against the
+   *incomplete* observed target because it predicts higher true prevalence (`mean_p(neg) ≈
+   0.051`). Meanwhile, **simply replacing OpenPOM's `BCE(2l − 1, y)` quirk with plain
+   `BCEWithLogitsLoss` (`POM-BCE`) cuts Brier error by 27–40%** (`0.0431 → 0.0258`,
+   `0.0424 → 0.0310`) by fixing OpenPOM's 4× over-prediction on negatives (`0.132 → 0.029`)
+   with virtually identical ROC AUC.
+3. **Standing conclusion:** the missing-label training-objective route on GS+LF ranking is
+   closed. Standard BCE already sits within ~0.005 AUC of the PU-adjusted ranking ceiling
+   despite 67% single-source omission; material gains beyond ~0.88 require more complete
+   perceptual data rather than loss modifications.
