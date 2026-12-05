@@ -14,9 +14,9 @@ claims on published data:
 | Project | Input → Output | Claim | Status |
 |---|---|---|---|
 | [sw-enose](https://github.com/aptitudetechnology/sw-enose) | air → mucus → receptor → neural stages; MOX arrays | Olfaction should be modelled mechanistically | Biomimetic stages tie generic controls; receptor prediction closed (6 routes failed) |
-| [sw-ppb](https://github.com/aptitudetechnology/sw-enose/tree/main/sw-ppb) | MOX sensor arrays → gas concentration | Sensor arrays can resolve a 3× clinical breath ratio across drift | M1 done: MIUN sulfur class closed (Rule 7); uncalibrated 16-MOX drift fails 3× |
+| [sw-ppb](https://github.com/aptitudetechnology/sw-enose/tree/main/sw-ppb) | MOX sensor arrays → gas concentration | Sensor arrays can resolve a 3× clinical breath ratio across drift | M1–M2 done: MIUN sulfur class closed (Rule 7); restoring 3× across 36m MOX drift takes `k=5` × 3 reps fresh recalibration (`21/25`) |
 | **sw-qsor** | molecular structure → 138 population descriptors | Structure maps directly to percept | **M1–M7 done**: OpenPOM beats lookup (`+0.081` far out); incompleteness dominates (`0.823`); PU-EM ranking closed |
-| [sw-odor-judge](https://github.com/aptitudetechnology/sw-odor-judge) | molecular structure → one person's response | The individual, not the average, is the predictable unit | M1 STOP on pleasantness (`+0.022` headroom, `0.169` stability); detection branch open |
+| [sw-odor-judge](https://github.com/aptitudetechnology/sw-odor-judge) | molecular structure → one person's response | The individual, not the average, is the predictable unit | **M1–M2 STOP**: both pleasantness (`+0.022` headroom) and detection (Rasch hits Bayes floor, 4b `0.012`) closed on Keller 2016 |
 
 See the unified synthesis in [suite-technical-report.md](https://github.com/aptitudetechnology/sw-enose/blob/main/reports/suite-technical-report.md) and the 14-chapter narrated explainer in `sw-enose/video/index.html`.
 
