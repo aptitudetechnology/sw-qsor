@@ -3,8 +3,22 @@
 **Quantitative structure–odour relationships: predicting what a molecule smells like, and
 testing such predictions honestly.**
 
-Nothing is built yet. This file states what the project is and, more importantly, how it will
-evaluate itself, written before any code exists so the rules cannot be adjusted to fit a result.
+Milestones 1–7 are complete (see Status below). The rules in this file were written before any
+code existed so they could not be adjusted to fit a result.
+
+## The suite
+
+`sw-qsor` is part of a four-project software-defined electronic nose suite testing four distinct
+claims on published data:
+
+| Project | Input → Output | Claim | Status |
+|---|---|---|---|
+| [sw-enose](https://github.com/aptitudetechnology/sw-enose) | air → mucus → receptor → neural stages; MOX arrays | Olfaction should be modelled mechanistically | Biomimetic stages tie generic controls; receptor prediction closed (6 routes failed) |
+| [sw-ppb](https://github.com/aptitudetechnology/sw-enose/tree/main/sw-ppb) | MOX sensor arrays → gas concentration | Sensor arrays can resolve a 3× clinical breath ratio across drift | M1 done: MIUN sulfur class closed (Rule 7); uncalibrated 16-MOX drift fails 3× |
+| **sw-qsor** | molecular structure → 138 population descriptors | Structure maps directly to percept | **M1–M7 done**: OpenPOM beats lookup (`+0.081` far out); incompleteness dominates (`0.823`); PU-EM ranking closed |
+| [sw-odor-judge](https://github.com/aptitudetechnology/sw-odor-judge) | molecular structure → one person's response | The individual, not the average, is the predictable unit | M1 STOP on pleasantness (`+0.022` headroom, `0.169` stability); detection branch open |
+
+See the unified synthesis in [suite-technical-report.md](https://github.com/aptitudetechnology/sw-enose/blob/main/reports/suite-technical-report.md) and the 14-chapter narrated explainer in `sw-enose/video/index.html`.
 
 ## What it is
 
